@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Генератор мемов</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Заголовок -->
+    <header class="header">
+      <h1>🎭 Генератор мемов</h1>
+    </header>
+
+    <div class="layout">
+      <!-- Левая колонка: холст -->
+      <div class="canvas-wrapper">
+        <canvas id="memeCanvas" width="600" height="600"></canvas>
+      </div>
+
+      <!-- Правая колонка: панель управления -->
+      <div class="controls">
+        <!-- Загрузка своей картинки -->
+        <div class="control-group">
+          <label for="imageUpload">📁 Загрузить свою картинку</label>
+          <input type="file" id="imageUpload" accept="image/*">
+        </div>
+
+        <!-- Готовые шаблоны -->
+        <div class="control-group">
+          <label>🖼️ Шаблоны мемов</label>
+          <div class="templates">
+            <button class="template-btn" data-template="0">Distracted Boyfriend</button>
+            <button class="template-btn" data-template="1">Drake Hotline Bling</button>
+            <button class="template-btn" data-template="2">Two Panel Joke</button>
+            <button class="template-btn" data-template="3">Classic Meme</button>
+          </div>
+        </div>
+
+        <!-- Верхний текст -->
+        <div class="control-group">
+          <label for="topText">⬆️ Верхний текст</label>
+          <input type="text" id="topText" placeholder="Введите верхний текст..." maxlength="100">
+        </div>
+
+        <!-- Нижний текст -->
+        <div class="control-group">
+          <label for="bottomText">⬇️ Нижний текст</label>
+          <input type="text" id="bottomText" placeholder="Введите нижний текст..." maxlength="100">
+        </div>
+
+        <!-- Кнопки действий -->
+        <div class="button-row">
+          <button id="downloadBtn" class="btn btn-primary">💾 Скачать</button>
+          <button id="resetBtn" class="btn btn-secondary">🔄 Сбросить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
