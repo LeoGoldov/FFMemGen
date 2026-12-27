@@ -1,9 +1,8 @@
 /* ==========================================================
-
    script.js — Генератор мемов
    - Регулируемый холст (ползунок 300–1000px)
    - Произвольные текстовые надписи с перетаскиванием
-   - Массив текстовых блоков: текст, x, y, fontSize
+   - Кадрирование изображения: зум + перетаскивание
    ========================================================== */
 
 // ----- Состояние приложения -----
@@ -14,6 +13,15 @@ const state = {
   dragIndex: -1,                // Индекс перетаскиваемого текста (-1 = не тащим)
   dragOffsetX: 0,               // Смещение курсора от X текста
   dragOffsetY: 0,               // Смещение курсора от Y текста
+  // Параметры кадрирования
+  imgOffsetX: 0,                // Смещение изображения по X
+  imgOffsetY: 0,                // Смещение изображения по Y
+  imgScale: 1.0,                // Масштаб изображения
+  isDraggingImage: false,       // Флаг: перетаскиваем картинку
+  dragImgStartX: 0,             // Начальная X мыши при перетаскивании картинки
+  dragImgStartY: 0,             // Начальная Y мыши при перетаскивании картинки
+  dragImgOrigOffsetX: 0,        // Исходное смещение X
+  dragImgOrigOffsetY: 0,        // Исходное смещение Y
 };
 
 // ----- Элементы DOM -----
@@ -27,15 +35,14 @@ const textsList = document.getElementById('textsList');
 const addTextBtn = document.getElementById('addTextBtn');
 const canvasSizeInput = document.getElementById('canvasSize');
 const sizeLabel = document.getElementById('sizeLabel');
+const cropControls = document.getElementById('cropControls');
+const imageZoomInput = document.getElementById('imageZoom');
+const zoomLabel = document.getElementById('zoomLabel');
 
 // ==========================================================
 //  УПРАВЛЕНИЕ РАЗМЕРОМ ХОЛСТА
 // ==========================================================
 
-/**
- * Изменяет размер холста (с сохранением содержимого через масштабирование).
- * @param {number} newSize - новый размер в пикселях (ширина = высота)
- */
 function setCanvasSize(newSize) {
   state.canvasSize = newSize;
   canvas.width = newSize;
@@ -49,16 +56,21 @@ function setCanvasSize(newSize) {
 //  ОТРИСОВКА
 // ==========================================================
 
-/**
- * Главная функция отрисовки: фон + все текстовые блоки.
- */
 function renderMeme() {
   const size = state.canvasSize;
   ctx.clearRect(0, 0, size, size);
 
-  // --- Рисуем фоновое изображение ---
+  // --- Рисуем фоновое изображение с кадрированием ---
   if (state.currentImage) {
-    ctx.drawImage(state.currentImage, 0, 0, size, size);
+    const img = state.currentImage;
+    const scale = state.imgScale;
+
+    // Размер изображения в пикселях холста с учётом масштаба
+    const drawW = img.width * scale;
+    const drawH = img.height * scale;
+
+    // Рисуем со смещением (кадрирование)
+    ctx.drawImage(img, state.imgOffsetX, state.imgOffsetY, drawW, drawH);
   } else {
     ctx.fillStyle = '#333';
     ctx.fillRect(0, 0, size, size);
@@ -78,13 +90,11 @@ function renderMeme() {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // Обводка
     ctx.strokeStyle = '#000';
     ctx.lineWidth = Math.max(3, t.fontSize / 12);
     ctx.lineJoin = 'round';
     ctx.strokeText(t.text, t.x, t.y);
 
-    // Заливка
     ctx.fillStyle = '#fff';
     ctx.fillText(t.text, t.x, t.y);
   }
@@ -94,13 +104,10 @@ function renderMeme() {
 //  УПРАВЛЕНИЕ ТЕКСТОВЫМИ БЛОКАМИ
 // ==========================================================
 
-/**
- * Создаёт новый текстовый блок по центру холста.
- */
 function addText() {
   const size = state.canvasSize;
   state.texts.push({
-    id: Date.now() + Math.random(),   // Уникальный ID для key
+    id: Date.now() + Math.random(),
     text: 'НОВЫЙ ТЕКСТ',
     x: size / 2,
     y: size / 2,
@@ -110,9 +117,6 @@ function addText() {
   renderMeme();
 }
 
-/**
- * Обновляет поле текста у блока.
- */
 function updateTextValue(id, value) {
   const block = state.texts.find(t => t.id === id);
   if (block) {
@@ -121,9 +125,6 @@ function updateTextValue(id, value) {
   }
 }
 
-/**
- * Обновляет размер шрифта у блока.
- */
 function updateFontSize(id, value) {
   const block = state.texts.find(t => t.id === id);
   if (block) {
@@ -132,9 +133,6 @@ function updateFontSize(id, value) {
   }
 }
 
-/**
- * Удаляет текстовый блок по ID.
- */
 function deleteText(id) {
   state.texts = state.texts.filter(t => t.id !== id);
   renderTextsList();
@@ -142,18 +140,13 @@ function deleteText(id) {
 }
 
 // ==========================================================
-//  ОТРИСОВКА СПИСКА НАДПИСЕЙ В ПАНЕЛИ
+//  ОТРИСОВКА СПИСКА НАДПИСЕЙ
 // ==========================================================
 
-/**
- * Перестраивает DOM-список карточек текстовых блоков.
- */
 function renderTextsList() {
-  // Очищаем список
   textsList.innerHTML = '';
 
   if (state.texts.length === 0) {
-    // Пустое состояние
     const empty = document.createElement('div');
     empty.style.cssText = 'color: #666; font-size: 0.85rem; padding: 8px 0; text-align: center;';
     empty.textContent = 'Нет надписей. Нажмите "+ Добавить"';
@@ -166,7 +159,6 @@ function renderTextsList() {
     item.className = 'text-item';
     item.dataset.index = index;
 
-    // Верхняя строка: номер + кнопка удаления
     const top = document.createElement('div');
     top.className = 'text-item-top';
 
@@ -186,7 +178,6 @@ function renderTextsList() {
     top.appendChild(label);
     top.appendChild(delBtn);
 
-    // Строка: поле ввода текста + размер шрифта
     const row = document.createElement('div');
     row.className = 'text-item-row';
 
@@ -223,9 +214,20 @@ function renderTextsList() {
 //  ЗАГРУЗКА ИЗОБРАЖЕНИЙ
 // ==========================================================
 
-/**
- * Загружает изображение из File-объекта.
- */
+/** Сбрасывает параметры кадрирования при загрузке новой картинки */
+function resetCrop() {
+  state.imgOffsetX = 0;
+  state.imgOffsetY = 0;
+  state.imgScale = 1.0;
+  imageZoomInput.value = 1.0;
+  zoomLabel.textContent = '1.0';
+}
+
+/** Показывает/скрывает блок кадрирования */
+function updateCropControlsVisibility() {
+  cropControls.style.display = state.currentImage ? 'block' : 'none';
+}
+
 function loadImageFromFile(file) {
   if (!file || !file.type.startsWith('image/')) return;
 
@@ -234,6 +236,8 @@ function loadImageFromFile(file) {
     const img = new Image();
     img.onload = () => {
       state.currentImage = img;
+      resetCrop();
+      updateCropControlsVisibility();
       renderMeme();
     };
     img.src = e.target.result;
@@ -241,9 +245,6 @@ function loadImageFromFile(file) {
   reader.readAsDataURL(file);
 }
 
-/**
- * Создаёт canvas-шаблон с цветным фоном и текстом-подсказкой.
- */
 function createTemplateCanvas(bgColor, label) {
   const offscreen = document.createElement('canvas');
   offscreen.width = state.canvasSize;
@@ -262,9 +263,6 @@ function createTemplateCanvas(bgColor, label) {
   return offscreen;
 }
 
-/**
- * Загружает шаблон по индексу.
- */
 function loadTemplate(index) {
   const templates = [
     { bg: '#e74c3c', label: 'Distracted\nBoyfriend' },
@@ -280,26 +278,24 @@ function loadTemplate(index) {
   const img = new Image();
   img.onload = () => {
     state.currentImage = img;
+    resetCrop();
+    updateCropControlsVisibility();
     renderMeme();
   };
   img.src = tplCanvas.toDataURL();
 }
 
 // ==========================================================
-//  ПЕРЕТАСКИВАНИЕ ТЕКСТА МЫШЬЮ / ПАЛЬЦЕМ
+//  ПЕРЕТАСКИВАНИЕ ТЕКСТА И КАРТИНКИ
 // ==========================================================
 
-/**
- * Возвращает координаты события относительно canvas.
- */
 function getCanvasCoords(e) {
   const rect = canvas.getBoundingClientRect();
-  const scaleX = canvas.width / rect.width;   // Соотношение логических и CSS-пикселей
+  const scaleX = canvas.width / rect.width;
   const scaleY = canvas.height / rect.height;
 
   let clientX, clientY;
   if (e.touches) {
-    // Тач-событие
     clientX = e.touches[0].clientX;
     clientY = e.touches[0].clientY;
     e.preventDefault();
@@ -314,12 +310,7 @@ function getCanvasCoords(e) {
   };
 }
 
-/**
- * Ищет текстовый блок под указанными координатами.
- * Возвращает индекс или -1.
- */
 function hitTestText(cx, cy) {
-  // Идём с конца, чтобы верхний в списке был "ближе"
   for (let i = state.texts.length - 1; i >= 0; i--) {
     const t = state.texts[i];
     if (!t.text) continue;
@@ -327,9 +318,8 @@ function hitTestText(cx, cy) {
     ctx.font = `bold ${t.fontSize}px Impact, sans-serif`;
     const metrics = ctx.measureText(t.text);
     const textWidth = metrics.width;
-    const textHeight = t.fontSize * 0.7; // Примерная высота
+    const textHeight = t.fontSize * 0.7;
 
-    // Приблизительный bounding box
     const halfW = textWidth / 2 + 10;
     const halfH = textHeight / 2 + 10;
 
@@ -345,79 +335,92 @@ function hitTestText(cx, cy) {
   return -1;
 }
 
-// --- Обработчики мыши ---
-canvas.addEventListener('mousedown', (e) => {
+/** Проверяет, попал ли курсор в область изображения (не в текст) */
+function hitTestImage(cx, cy) {
+  // Если нет картинки или курсор над текстом — не перетаскиваем картинку
+  if (!state.currentImage) return false;
+  return true;
+}
+
+// --- Универсальный обработчик начала перетаскивания ---
+function handlePointerDown(e) {
   const coords = getCanvasCoords(e);
   const hit = hitTestText(coords.x, coords.y);
 
   if (hit !== -1) {
+    // Начали перетаскивать текст
     state.dragIndex = hit;
+    state.isDraggingImage = false;
     const t = state.texts[hit];
     state.dragOffsetX = coords.x - t.x;
     state.dragOffsetY = coords.y - t.y;
 
-    // Подсветка активной карточки
     document.querySelectorAll('.text-item').forEach((el, i) => {
       el.classList.toggle('active', i === hit);
     });
+  } else if (state.currentImage) {
+    // Начали перетаскивать картинку
+    state.isDraggingImage = true;
+    state.dragIndex = -1;
+    state.dragImgStartX = coords.x;
+    state.dragImgStartY = coords.y;
+    state.dragImgOrigOffsetX = state.imgOffsetX;
+    state.dragImgOrigOffsetY = state.imgOffsetY;
+
+    document.querySelectorAll('.text-item').forEach(el => el.classList.remove('active'));
   }
-});
+}
 
-canvas.addEventListener('mousemove', (e) => {
-  if (state.dragIndex === -1) return;
+function handlePointerMove(e) {
   const coords = getCanvasCoords(e);
-  const t = state.texts[state.dragIndex];
-  t.x = Math.round(coords.x - state.dragOffsetX);
-  t.y = Math.round(coords.y - state.dragOffsetY);
-  renderMeme();
-});
 
-canvas.addEventListener('mouseup', () => {
+  if (state.dragIndex !== -1) {
+    // Перетаскивание текста
+    const t = state.texts[state.dragIndex];
+    t.x = Math.round(coords.x - state.dragOffsetX);
+    t.y = Math.round(coords.y - state.dragOffsetY);
+    renderMeme();
+  } else if (state.isDraggingImage) {
+    // Перетаскивание картинки
+    const dx = coords.x - state.dragImgStartX;
+    const dy = coords.y - state.dragImgStartY;
+    state.imgOffsetX = state.dragImgOrigOffsetX + dx;
+    state.imgOffsetY = state.dragImgOrigOffsetY + dy;
+    renderMeme();
+  }
+}
+
+function handlePointerUp() {
   state.dragIndex = -1;
-});
+  state.isDraggingImage = false;
+}
 
-canvas.addEventListener('mouseleave', () => {
-  state.dragIndex = -1;
-});
+// --- Мышь ---
+canvas.addEventListener('mousedown', handlePointerDown);
+canvas.addEventListener('mousemove', handlePointerMove);
+canvas.addEventListener('mouseup', handlePointerUp);
+canvas.addEventListener('mouseleave', handlePointerUp);
 
-// --- Обработчики тач-событий ---
+// --- Тач ---
 canvas.addEventListener('touchstart', (e) => {
   e.preventDefault();
-  const coords = getCanvasCoords(e);
-  const hit = hitTestText(coords.x, coords.y);
-
-  if (hit !== -1) {
-    state.dragIndex = hit;
-    const t = state.texts[hit];
-    state.dragOffsetX = coords.x - t.x;
-    state.dragOffsetY = coords.y - t.y;
-
-    document.querySelectorAll('.text-item').forEach((el, i) => {
-      el.classList.toggle('active', i === hit);
-    });
-  }
+  handlePointerDown(e);
 }, { passive: false });
 
 canvas.addEventListener('touchmove', (e) => {
   e.preventDefault();
-  if (state.dragIndex === -1) return;
-  const coords = getCanvasCoords(e);
-  const t = state.texts[state.dragIndex];
-  t.x = Math.round(coords.x - state.dragOffsetX);
-  t.y = Math.round(coords.y - state.dragOffsetY);
-  renderMeme();
+  handlePointerMove(e);
 }, { passive: false });
 
 canvas.addEventListener('touchend', (e) => {
   e.preventDefault();
-  state.dragIndex = -1;
+  handlePointerUp();
 }, { passive: false });
 
 // ==========================================================
 //  ОБРАБОТЧИКИ СОБЫТИЙ
 // ==========================================================
 
-// Загрузка своей картинки
 imageUpload.addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (file) {
@@ -426,7 +429,6 @@ imageUpload.addEventListener('change', (e) => {
   imageUpload.value = '';
 });
 
-// Выбор шаблона
 templateBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     const index = parseInt(btn.dataset.template, 10);
@@ -434,32 +436,40 @@ templateBtns.forEach((btn) => {
   });
 });
 
-// Добавление новой надписи
 addTextBtn.addEventListener('click', addText);
 
-// Изменение размера холста
+// Зум изображения
+imageZoomInput.addEventListener('input', () => {
+  const newScale = parseFloat(imageZoomInput.value);
+  state.imgScale = newScale;
+  zoomLabel.textContent = newScale.toFixed(2);
+  renderMeme();
+});
+
 canvasSizeInput.addEventListener('input', () => {
   const newSize = parseInt(canvasSizeInput.value, 10);
-
-  // Масштабируем координаты текстов относительно нового размера
   const scale = newSize / state.canvasSize;
+
+  // Масштабируем координаты текстов
   state.texts.forEach(t => {
     t.x = Math.round(t.x * scale);
     t.y = Math.round(t.y * scale);
     t.fontSize = Math.round(t.fontSize * scale);
   });
 
+  // Масштабируем смещение картинки
+  state.imgOffsetX = Math.round(state.imgOffsetX * scale);
+  state.imgOffsetY = Math.round(state.imgOffsetY * scale);
+
   setCanvasSize(newSize);
 });
 
-// Кнопка "Сбросить"
 resetBtn.addEventListener('click', () => {
   state.texts = [];
   renderTextsList();
   renderMeme();
 });
 
-// Кнопка "Скачать"
 downloadBtn.addEventListener('click', () => {
   const link = document.createElement('a');
   link.download = 'meme.png';
@@ -472,7 +482,6 @@ downloadBtn.addEventListener('click', () => {
 // ==========================================================
 
 setCanvasSize(600);
+updateCropControlsVisibility();
 renderTextsList();
-
-// Добавляем одну стартовую надпись для наглядности
 addText();

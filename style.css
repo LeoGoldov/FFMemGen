@@ -1,4 +1,5 @@
 /* ===== Глобальные настройки ===== */
+
 * {
   margin: 0;
   padding: 0;
@@ -75,7 +76,8 @@ body {
   font-weight: 600;
 }
 
-.canvas-size-control input[type="range"] {
+.canvas-size-control input[type="range"],
+.crop-control input[type="range"] {
   width: 100%;
   height: 6px;
   -webkit-appearance: none;
@@ -199,6 +201,59 @@ input[type="file"]::file-selector-button:hover {
   border-color: #667eea;
   background: #2a2a4a;
   color: #fff;
+}
+
+/* ===== Кадрирование ===== */
+.crop-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.crop-control label {
+  font-size: 0.85rem;
+  color: #aaa;
+  font-weight: 600;
+}
+
+.crop-control input[type="range"] {
+  width: 100%;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: #2a2a4a;
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+}
+
+.crop-control input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  cursor: pointer;
+}
+
+.crop-control input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  cursor: pointer;
+  border: none;
+}
+
+.crop-hint {
+  font-size: 0.78rem;
+  color: #777;
+  line-height: 1.4;
+  padding: 6px 10px;
+  background: #1a1a2e;
+  border-radius: 8px;
+  border: 1px solid #2a2a4a;
 }
 
 /* ===== Заголовок списка надписей ===== */
