@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
@@ -17,7 +16,12 @@
     <div class="layout">
       <!-- Левая колонка: холст -->
       <div class="canvas-wrapper">
-        <canvas id="memeCanvas" width="600" height="600"></canvas>
+        <canvas id="memeCanvas"></canvas>
+        <!-- Ползунок регулировки размера холста -->
+        <div class="canvas-size-control">
+          <label for="canvasSize">Размер холста: <span id="sizeLabel">600</span>px</label>
+          <input type="range" id="canvasSize" min="300" max="1000" step="50" value="600">
+        </div>
       </div>
 
       <!-- Правая колонка: панель управления -->
@@ -39,16 +43,15 @@
           </div>
         </div>
 
-        <!-- Верхний текст -->
+        <!-- Список текстовых надписей -->
         <div class="control-group">
-          <label for="topText">⬆️ Верхний текст</label>
-          <input type="text" id="topText" placeholder="Введите верхний текст..." maxlength="100">
-        </div>
-
-        <!-- Нижний текст -->
-        <div class="control-group">
-          <label for="bottomText">⬇️ Нижний текст</label>
-          <input type="text" id="bottomText" placeholder="Введите нижний текст..." maxlength="100">
+          <div class="texts-header">
+            <label>📝 Текстовые надписи</label>
+            <button id="addTextBtn" class="btn-small">+ Добавить</button>
+          </div>
+          <div id="textsList" class="texts-list">
+            <!-- Сюда будут добавляться карточки надписей -->
+          </div>
         </div>
 
         <!-- Кнопки действий -->
